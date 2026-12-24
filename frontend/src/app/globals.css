@@ -1,42 +1,49 @@
 @import "tailwindcss";
 
 @theme {
-  --color-background: #09090b;
-  --color-foreground: #fafafa;
-  --color-base: #18181b;
-  --color-border: #27272a;
-  --color-accent: #2563eb;
-  --color-accent-hover: #1d4ed8;
+  --color-night: #0c0b0a;
+  --color-panel: #171513;
+  --color-line: #3a342c;
+  --color-edge: #7d7263;
+  --color-text: #f1e9dc;
+  --color-soft: #bdb19d;
+  --color-sand: #eba94b;
+  --color-sand-bright: #f6bd68;
+  --color-ai: #8bd6d2;
+  --color-ai-panel: #0f1d1e;
+  --color-miss: #f59a84;
+
+  --animate-arrive: arrive 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-word: word 260ms ease-out both;
+
+  @keyframes arrive {
+    from { opacity: 0; transform: translateY(10px); }
+  }
+  @keyframes word {
+    from { opacity: 0; }
+  }
 }
 
 body {
-  background-color: var(--color-background);
-  color: var(--color-foreground);
+  background-color: var(--color-night);
+  color: var(--color-text);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
-  letter-spacing: -0.02em;
 }
 
-.card {
-  background-color: var(--color-base);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+:focus-visible {
+  outline: 2px solid var(--color-sand);
+  outline-offset: 3px;
 }
 
-.button-primary {
-  background-color: var(--color-accent);
-  color: white;
-  border-radius: 6px;
-  padding: 0.5rem 1rem;
-  font-weight: 500;
-  transition: background-color 0.2s;
+/* Headings take focus when the screen changes, so a screen reader starts in the right place. */
+[tabindex="-1"]:focus {
+  outline: none;
 }
 
-.button-primary:hover:not(:disabled) {
-  background-color: var(--color-accent-hover);
-}
-
-.button-primary:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
 }
