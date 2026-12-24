@@ -212,10 +212,10 @@ function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; c
     <button
       aria-pressed={on}
       onClick={onClick}
-      className={`flex min-h-12 items-center justify-center gap-2 rounded-lg border px-2 py-3 font-medium transition-colors ${on ? "border-sand bg-sand/15 text-sand-bright" : "border-edge hover:border-sand"}`}
+      className={`relative min-h-12 rounded-lg border px-2 py-3 font-medium transition-colors ${on ? "border-sand bg-sand/15 text-sand-bright" : "border-edge hover:border-sand"}`}
     >
       {on && (
-        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" className="shrink-0">
+        <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden="true" className="absolute right-1.5 top-1.5">
           <path d="M2 7.5l3.5 3.5L12 3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       )}
