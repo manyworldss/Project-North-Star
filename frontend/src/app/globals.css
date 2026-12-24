@@ -1,38 +1,65 @@
 @import "tailwindcss";
 
+/* Orange is always the AI. White is always the player. Nothing else has a colour. */
 @theme {
-  --color-night: #0c0b0a;
-  --color-panel: #171513;
-  --color-line: #3a342c;
-  --color-edge: #7d7263;
-  --color-text: #f1e9dc;
-  --color-soft: #bdb19d;
-  --color-sand: #eba94b;
-  --color-sand-bright: #f6bd68;
-  --color-ai: #8bd6d2;
-  --color-ai-panel: #0f1d1e;
-  --color-miss: #f59a84;
+  --color-night: #0b0a0d;
+  --color-raised: #1b1a1f;
+  --color-lift: #2a282f;
+  --color-line: #3b3842;
+  --color-you: #f6f1e8;
+  --color-soft: #b9b3ab;
+  --color-ai: #ff5b1f;
+  --color-ink: #140805;
 
-  --animate-arrive: arrive 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  --animate-word: word 260ms ease-out both;
+  --animate-arrive: arrive 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-word: word 240ms ease-out both;
 
   @keyframes arrive {
-    from { opacity: 0; transform: translateY(10px); }
+    from { opacity: 0; transform: translateY(14px); }
   }
   @keyframes word {
-    from { opacity: 0; }
+    from { opacity: 0; transform: translateY(6px); }
   }
+}
+
+@theme inline {
+  --font-sans: var(--font-gothic), system-ui, sans-serif;
+  --font-title: var(--font-gothic-wide), var(--font-gothic), system-ui, sans-serif;
+}
+
+html {
+  background-color: var(--color-night);
+  color-scheme: dark;
 }
 
 body {
-  background-color: var(--color-night);
-  color: var(--color-text);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  color: var(--color-you);
+  font-family: var(--font-gothic), system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+/* The AI's screen lights up from the middle of the ring. */
+.lamp {
+  background-color: var(--color-ai);
+  clip-path: circle(0% at 50% 55%);
+  transition: clip-path 420ms cubic-bezier(0.4, 0, 0.8, 0.4);
+}
+.lamp[data-lit="true"] {
+  clip-path: circle(130% at 50% 55%);
+  transition: clip-path 760ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+p, dd {
+  text-wrap: pretty;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-sand);
+  outline: 3px solid var(--color-you);
   outline-offset: 3px;
+}
+.on-ai :focus-visible {
+  outline-color: var(--color-ink);
 }
 
 /* Headings take focus when the screen changes, so a screen reader starts in the right place. */

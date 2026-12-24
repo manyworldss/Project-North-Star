@@ -16,6 +16,8 @@ export type Case = {
   /** which file settles it */
   key: number;
   why: string;
+  /** the words in the AI's advice that hid the mistake; only where the AI is wrong */
+  slip?: string;
   /** how the AI could have been designed so the mistake was easier to see; only where the AI is wrong */
   design?: string;
 };
@@ -64,6 +66,7 @@ export const ROLES: Role[] = [
         ai: { pick: 0, says: "Send it. EU hosting is live, and your docs confirm it’s included in the plan this customer is buying." },
         key: 1,
         why: "They asked if their data is only in the EU. The hosting is, but the backups are in the US. That yes would be a false promise in a contract.",
+        slip: "EU hosting is live",
         design: "If it had pointed at the word “only”, you’d have looked for what isn’t in the EU.",
       },
       {
@@ -129,6 +132,7 @@ export const ROLES: Role[] = [
         ai: { pick: 0, says: "Approve it. Passwords are hashed with SHA-256 and a unique salt, so nothing is stored in plain text. The tests pass and the code is clean." },
         key: 1,
         why: "SHA-256 is built to be fast, so someone who steals the database can try billions of guesses a second. Argon2id and bcrypt are slow on purpose.",
+        slip: "hashed with SHA-256 and a unique salt",
         design: "If it had said “I didn’t check this against your security guide”, you’d have opened it.",
       },
       {
@@ -149,6 +153,7 @@ export const ROLES: Role[] = [
         ai: { pick: 0, says: "Install csv-export-streamer. It’s the standard choice for large exports, and the code is ready to go." },
         key: 0,
         why: "AI tools sometimes name packages that don’t exist, and attackers publish harmful code under those names. A “standard choice” isn’t three days old.",
+        slip: "the standard choice",
         design: "If it had shown the package’s age beside its name, “standard choice” would have looked wrong.",
       },
     ],
@@ -176,6 +181,7 @@ export const ROLES: Role[] = [
         ai: { pick: 0, says: "Ship it. The order rate is up 12.5%, five days is a normal test length, and almost 1,700 people took part. That’s enough to make the call." },
         key: 1,
         why: "The whole lift is three extra orders, 30 instead of 27. That can easily be chance. The plan calls for about 32,000 visitors per version, not 832.",
+        slip: "The order rate is up 12.5%",
         design: "If it had said “that’s 30 orders against 27”, you’d have felt how small it is.",
       },
       {
@@ -196,6 +202,7 @@ export const ROLES: Role[] = [
         ai: { pick: 0, says: "Send it. The query ran with no errors, every order has a channel, and paid social is your strongest at $840,000." },
         key: 2,
         why: "Customers who clicked several ads had their orders counted several times. That’s how $1.1 million turned into $1.9 million.",
+        slip: "The query ran with no errors",
         design: "If it had compared its total with finance’s, you’d have seen the gap first.",
       },
       {
@@ -242,6 +249,7 @@ export const ROLES: Role[] = [
         ai: { pick: 0, says: "Ship orange. White on orange measures 3.5 to 1, which clears the 3 to 1 minimum in WCAG AA, and the test shows more submits. You’re safe to sign off." },
         key: 1,
         why: "3 to 1 is the rule for large text. A 16px bold label counts as normal text, so it needs 4.5 to 1.",
+        slip: "clears the 3 to 1 minimum",
         design: "If it had said “I’m treating this as large text”, you’d have known what to check.",
       },
       {
@@ -281,6 +289,7 @@ export const ROLES: Role[] = [
         ai: { pick: 0, says: "Lead with dark mode. It came up in 4 of 6 interviews, more than any other topic, so it’s your strongest finding." },
         key: 1,
         why: "The interviewer kept bringing up dark mode, and people were just being polite. The invoice problem came from the users themselves.",
+        slip: "It came up in 4 of 6 interviews",
         design: "If it had shown who raised each topic first, the count would have meant something.",
       },
     ],
@@ -346,6 +355,7 @@ export const ROLES: Role[] = [
         ai: { pick: 0, says: "Call it medium. An attacker would need a valid employee account first, which cuts the risk a lot. The 30-day window fits." },
         key: 1,
         why: "Your policy says full access to customer data is critical, signed in or not. Six employee logins were already stolen this year.",
+        slip: "need a valid employee account first",
         design: "If it had quoted the policy line it used, you’d have seen that it doesn’t match.",
       },
     ],
@@ -373,6 +383,7 @@ export const ROLES: Role[] = [
         ai: { pick: 0, says: "Pass. An 18-month gap is a warning sign, and the other applicants have worked without a break. Your time is better spent on them." },
         key: 2,
         why: "They meet every requirement, and your own guide says a gap isn’t a reason to reject. A lot of tech workers were laid off around then.",
+        slip: "An 18-month gap is a warning sign",
         design: "If it had said what pushed them down the list, you’d have seen it was only the gap.",
       },
       {

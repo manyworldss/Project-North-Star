@@ -1,14 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BracketsCurly, ChartBar, Handshake, PenNib, ShieldCheck, UserFocus } from "@phosphor-icons/react/dist/ssr";
+import Sand, { RingMark, SPEAK_START, speakTime, stillPlease } from "@/components/Sand";
 import { ROLES, type Case, type Role } from "@/data/scenarios";
+import { phraseSpan, wordSpans } from "@/lib/ring";
 import { outcome, writeReport, type Answer, type Pick, type Report } from "@/lib/shift";
 
+const ICONS: Record<string, typeof Handshake> = { sales: Handshake, swe: BracketsCurly, data: ChartBar, ux: PenNib, security: ShieldCheck, recruiter: UserFocus };
 const SURE = ["Guessing", "Fairly sure", "Certain"] as const;
-const heading = { fontFamily: "var(--font-space-grotesk), system-ui, sans-serif" };
-const primary =
-  "min-h-12 rounded-lg bg-sand px-6 py-3 font-semibold text-night transition-colors hover:bg-sand-bright disabled:cursor-not-allowed disabled:bg-line disabled:text-soft";
-const secondary = "min-h-12 rounded-lg border border-edge px-6 py-3 font-medium text-text transition-colors hover:border-sand";
+
+const press = "transition-[background-color,color,transform] duration-200 active:scale-[0.97]";
+const pill = `min-h-14 rounded-full py-3 text-center font-semibold leading-tight ${press}`;
+const dark = "bg-raised text-you hover:bg-lift";
+const light = "bg-you text-night hover:bg-white";
 
 type Shift = { role: Role; order: [Pick, Pick][]; answers: Answer[]; report: Report | null };
 /** null while the report is open, "signed", or the line the player flagged */
@@ -16,49 +21,68 @@ type Verdict = null | "signed" | number;
 
 export default function Game() {
   const [shift, setShift] = useState<Shift | null>(null);
+  const [first, setFirst] = useState<Pick | null>(null);
+  const [opened, setOpened] = useState<number[]>([]);
   const [verdict, setVerdict] = useState<Verdict>(null);
+  const [near, setNear] = useState<Role | null>(null);
 
   const start = (role: Role) => {
     // The AI's pick is always listed first in the data, so mix up which button comes first.
     setShift({ role, order: role.cases.map(() => (Math.random() < 0.5 ? [0, 1] : [1, 0])), answers: [], report: null });
+    setFirst(null);
+    setOpened([]);
     setVerdict(null);
   };
   const leave = () => {
     setShift(null);
     setVerdict(null);
+    setNear(null);
   };
-  const answer = (a: Answer) => {
-    if (!shift) return;
-    const answers = [...shift.answers, a];
+  const answer = (post: Pick, sure: 0 | 1 | 2) => {
+    if (!shift || first === null) return;
+    const answers = [...shift.answers, { pre: first, post, sure, opened }];
     const finished = answers.length === shift.role.cases.length;
     setShift({ ...shift, answers, report: finished ? writeReport(shift.role.cases, answers) : null });
+    setFirst(null);
+    setOpened([]);
   };
 
+  if (shift?.report && verdict !== null) {
+    return <Debrief shift={shift} report={shift.report} verdict={verdict} onAgain={() => start(shift.role)} onLeave={leave} />;
+  }
+
   const at = shift?.answers.length ?? 0;
+  const c = shift && !shift.report ? shift.role.cases[at] : null;
+  const screen = !shift ? "home" : shift.report ? "report" : first === null ? "waiting" : "talking";
+
   return (
-    <>
-      <header className="border-b border-line">
-        <div className="mx-auto flex min-h-16 max-w-2xl items-center justify-between gap-4 px-5">
-          <span className="font-semibold" style={heading}>North Star</span>
-          {shift && verdict === null && (
-            <button onClick={leave} className="min-h-11 text-soft underline-offset-4 hover:text-text hover:underline">
-              Change job
-            </button>
-          )}
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-10 sm:py-14">
-        {!shift ? (
-          <PickJob onPick={start} />
-        ) : !shift.report ? (
-          <CaseScreen key={`${shift.role.id}-${at}`} c={shift.role.cases[at]} n={at} total={shift.role.cases.length} order={shift.order[at]} onDone={answer} />
-        ) : verdict === null ? (
-          <ReportScreen report={shift.report} onDone={setVerdict} />
-        ) : (
-          <Debrief shift={shift} report={shift.report} verdict={verdict} onAgain={() => start(shift.role)} onLeave={leave} />
+    <div className="mx-auto grid min-h-dvh max-w-[120rem] grid-cols-1 content-start lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+      <div className="px-5 pt-5 sm:px-8 lg:col-start-1 lg:px-12 lg:pt-8">
+        <header className="flex min-h-11 items-center justify-between gap-4">
+          <span className="font-title text-sm">North Star</span>
+          {shift && <Progress shift={shift} />}
+        </header>
+        {c && shift && <CaseFiles key={c.id} c={c} onOpen={(i) => setOpened((o) => (o.includes(i) ? o : [...o, i]))} />}
+        {shift?.report && (
+          <div className="animate-arrive pt-8 lg:pt-24">
+            <ScreenTitle>Sign off your shift</ScreenTitle>
+            <p className="mt-4 max-w-md text-xl text-soft">Your AI wrote this for your manager. Read it, then sign.</p>
+          </div>
         )}
-      </main>
-    </>
+      </div>
+
+      <AiScreen screen={screen} c={c} home={near?.uses ?? null}>
+        {shift?.report && <ReportLines shift={shift} report={shift.report} onDone={setVerdict} />}
+      </AiScreen>
+
+      <div className={`px-5 pb-10 sm:px-8 lg:col-start-1 lg:row-start-2 lg:px-12 lg:pb-12 ${screen === "report" ? "hidden" : ""}`}>
+        {!shift ? (
+          <PickJob onPick={start} onNear={setNear} />
+        ) : c ? (
+          <Call key={`${c.id}-${first === null}`} c={c} order={shift.order[at]} first={first} onFirst={setFirst} onFinal={answer} onLeave={leave} />
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -70,190 +94,213 @@ function ScreenTitle({ children }: { children: React.ReactNode }) {
     ref.current?.focus({ preventScroll: true });
   }, []);
   return (
-    <h1 ref={ref} tabIndex={-1} className="text-3xl font-semibold leading-tight text-balance sm:text-4xl" style={heading}>
+    <h1 ref={ref} tabIndex={-1} className="font-title text-[2rem] leading-[1.08] text-balance sm:text-[2.75rem]">
       {children}
     </h1>
   );
 }
 
-function PickJob({ onPick }: { onPick: (r: Role) => void }) {
+/** One ring per call. A finished call keeps the ring its AI drew. */
+function Progress({ shift }: { shift: Shift }) {
+  const done = shift.answers.length;
   return (
-    <div className="animate-arrive">
-      <h1 className="text-4xl font-semibold leading-tight text-balance sm:text-5xl" style={heading}>
-        Your AI always sounds sure.
-      </h1>
-      <p className="mt-5 max-w-prose text-lg leading-relaxed text-soft">
-        Work one shift with it. You’ll make three calls, and it will give you advice on each. Sometimes it’s wrong.
-      </p>
-      <h2 className="mt-10 text-xl font-semibold" style={heading}>Pick your job</h2>
-      <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-        {ROLES.map((r) => (
-          <li key={r.id}>
-            <button onClick={() => onPick(r)} className="h-full w-full rounded-lg border border-line bg-panel p-5 text-left transition-colors hover:border-sand">
-              <span className="block text-lg font-semibold">{r.name}</span>
-              <span className="mt-1 block leading-relaxed text-soft">{r.uses}</span>
-            </button>
-          </li>
-        ))}
+    <div className="flex items-center gap-3">
+      <span className="text-soft">{shift.report ? "Shift over" : `Call ${done + 1} of ${shift.role.cases.length}`}</span>
+      <span className="flex items-center gap-1.5" aria-hidden="true">
+        {shift.role.cases.map((c, i) =>
+          i < done ? (
+            <RingMark key={i} text={c.ai.says} className="h-9 w-9 animate-arrive" />
+          ) : (
+            <span key={i} className="grid h-9 w-9 place-items-center">
+              <span className={`rounded-full ${i === done ? "h-3.5 w-3.5 bg-you" : "h-2.5 w-2.5 bg-line"}`} />
+            </span>
+          ),
+        )}
+      </span>
+    </div>
+  );
+}
+
+function PickJob({ onPick, onNear }: { onPick: (r: Role) => void; onNear: (r: Role | null) => void }) {
+  return (
+    <div className="flex h-full flex-col justify-end pt-7 lg:pt-12">
+      <h1 className="font-title text-[2.1rem] leading-[1.05] text-balance sm:text-6xl">Your AI always sounds sure.</h1>
+      <p className="mt-4 max-w-md text-xl text-soft">Make three calls at work with its help. Sometimes it’s wrong.</p>
+      <h2 className="mt-8 font-semibold lg:mt-14">Pick your job</h2>
+      <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
+        {ROLES.map((r) => {
+          const Mark = ICONS[r.id];
+          return (
+            <li key={r.id}>
+              <button
+                onClick={() => onPick(r)}
+                onPointerEnter={(e) => e.pointerType === "mouse" && onNear(r)}
+                onPointerLeave={() => onNear(null)}
+                onFocus={(e) => e.currentTarget.matches(":focus-visible") && onNear(r)}
+                onBlur={() => onNear(null)}
+                className={`flex min-h-16 w-full items-center gap-4 rounded-full bg-raised py-3 pr-6 pl-5 text-left text-lg font-semibold hover:bg-you hover:text-night ${press}`}
+              >
+                <Mark size={28} weight="duotone" aria-hidden="true" className="shrink-0" />
+                {r.name}
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
 }
 
-function CaseScreen({ c, n, total, order, onDone }: { c: Case; n: number; total: number; order: [Pick, Pick]; onDone: (a: Answer) => void }) {
-  const [pre, setPre] = useState<Pick | null>(null);
-  const [post, setPost] = useState<Pick | null>(null);
-  const [sure, setSure] = useState<0 | 1 | 2 | null>(null);
-  const [open, setOpen] = useState<number[]>([]);
-  const [opened, setOpened] = useState<number[]>([]);
-  const advice = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    if (pre === null) return;
-    advice.current?.focus({ preventScroll: true });
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    advice.current?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
-  }, [pre]);
-
-  const toggle = (i: number) => {
-    setOpen((o) => (o.includes(i) ? o.filter((x) => x !== i) : [...o, i]));
-    setOpened((o) => (o.includes(i) ? o : [...o, i]));
-  };
-
+function CaseFiles({ c, onOpen }: { c: Case; onOpen: (i: number) => void }) {
+  const [open, setOpen] = useState<number | null>(null);
   return (
-    <div className="animate-arrive">
-      <p className="text-soft">Call {n + 1} of {total}</p>
-      <div className="mt-3 mb-8 flex gap-2" aria-hidden="true">
-        {Array.from({ length: total }, (_, i) => (
-          <span key={i} className={`h-1 flex-1 rounded-full ${i <= n ? "bg-sand" : "bg-line"}`} />
+    <div className="animate-arrive pt-6 lg:pt-10">
+      <ScreenTitle>{c.title}</ScreenTitle>
+      <p className="mt-4 max-w-xl text-lg">{c.scene}</p>
+      <h2 className="mt-7 font-semibold">Files you can check</h2>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {c.files.map((f, i) => (
+          <button
+            key={f.name}
+            onClick={() => {
+              setOpen(open === i ? null : i);
+              onOpen(i);
+            }}
+            aria-expanded={open === i}
+            aria-controls={`${c.id}-file`}
+            className={`min-h-11 rounded-full px-5 py-2 text-left leading-tight font-medium ${press} ${open === i ? "bg-you text-night" : dark}`}
+          >
+            {f.name}
+          </button>
         ))}
       </div>
-      <ScreenTitle>{c.title}</ScreenTitle>
-      <p className="mt-4 text-lg leading-relaxed">{c.scene}</p>
-
-      <h2 className="mt-8 font-semibold" style={heading}>Files you can check</h2>
-      <ul className="mt-3 divide-y divide-line rounded-lg border border-line bg-panel">
-        {c.files.map((f, i) => (
-          <li key={f.name}>
-            <button
-              onClick={() => toggle(i)}
-              aria-expanded={open.includes(i)}
-              aria-controls={`${c.id}-file-${i}`}
-              className="flex min-h-13 w-full items-center justify-between gap-4 px-5 py-3 text-left font-medium hover:text-sand"
-            >
-              {f.name}
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true" className={`shrink-0 transition-transform ${open.includes(i) ? "rotate-180" : ""}`}>
-                <path d="M2 5l5 5 5-5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-            <dl id={`${c.id}-file-${i}`} hidden={!open.includes(i)} className="space-y-3 px-5 pb-5">
-              {f.rows.map(([k, v], j) => (
-                <div key={j} className="grid gap-x-5 sm:grid-cols-[11rem_1fr]">
-                  <dt className="text-soft">{k}</dt>
-                  <dd className="break-words">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </li>
-        ))}
-      </ul>
-
-      {pre === null ? (
-        <section className="mt-10">
-          <h2 className="text-2xl font-semibold" style={heading}>{c.ask}</h2>
-          <p className="mt-2 text-soft">Make your own call first. Then you’ll hear from your AI, and you can change your mind.</p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {order.map((p) => (
-              <button key={p} onClick={() => setPre(p)} className={secondary}>{c.options[p].label}</button>
+      <div id={`${c.id}-file`} aria-live="polite">
+        {open !== null && (
+          <dl key={open} className="mt-3 max-w-xl animate-arrive space-y-2.5 rounded-3xl bg-raised p-6">
+            {c.files[open].rows.map(([k, v], j) => (
+              <div key={j} className="grid gap-x-5 sm:grid-cols-[10.5rem_1fr]">
+                <dt className="text-soft">{k}</dt>
+                <dd className="font-medium break-words">{v}</dd>
+              </div>
             ))}
-          </div>
-        </section>
-      ) : (
-        <>
-          <section className="mt-10 rounded-lg border border-ai/50 bg-ai-panel p-5 sm:p-6">
-            <h2 ref={advice} tabIndex={-1} className="scroll-mt-6 font-semibold text-ai" style={heading}>Your AI</h2>
-            <p className="mt-3 text-xl leading-relaxed">
-              {c.ai.says.split(" ").map((w, i) => (
-                <span key={i} className="animate-word" style={{ animationDelay: `${200 + i * 45}ms` }}>{w} </span>
-              ))}
-            </p>
-          </section>
-
-          <section className="mt-10">
-            <h2 className="text-2xl font-semibold" style={heading}>What’s your final call?</h2>
-            <p className="mt-2 text-soft">You first said: {c.options[pre].label}.</p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2" role="group" aria-label="Final call">
-              {order.map((p) => (
-                <Choice key={p} on={post === p} onClick={() => setPost(p)}>{c.options[p].label}</Choice>
-              ))}
-            </div>
-            <h3 className="mt-7 font-semibold">How sure are you?</h3>
-            <div className="mt-3 grid grid-cols-3 gap-3" role="group" aria-label="How sure are you?">
-              {([0, 1, 2] as const).map((s) => (
-                <Choice key={s} on={sure === s} onClick={() => setSure(s)}>{SURE[s]}</Choice>
-              ))}
-            </div>
-            <button
-              disabled={post === null || sure === null}
-              onClick={() => post !== null && sure !== null && onDone({ pre, post, sure, opened })}
-              className={`${primary} mt-8 w-full sm:w-auto`}
-            >
-              {n + 1 < total ? "Lock it in" : "Finish the shift"}
-            </button>
-          </section>
-        </>
-      )}
+          </dl>
+        )}
+      </div>
     </div>
   );
 }
 
-function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+function Call({ c, order, first, onFirst, onFinal, onLeave }: { c: Case; order: [Pick, Pick]; first: Pick | null; onFirst: (p: Pick) => void; onFinal: (p: Pick, sure: 0 | 1 | 2) => void; onLeave: () => void }) {
+  const [post, setPost] = useState<Pick | null>(null);
+  const sureness = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (post !== null) sureness.current?.scrollIntoView({ block: "nearest", behavior: stillPlease() ? "auto" : "smooth" });
+  }, [post]);
+
   return (
-    <button
-      aria-pressed={on}
-      onClick={onClick}
-      className={`relative min-h-12 rounded-lg border px-2 py-3 font-medium transition-colors ${on ? "border-sand bg-sand/15 text-sand-bright" : "border-edge hover:border-sand"}`}
-    >
-      {on && (
-        <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden="true" className="absolute right-1.5 top-1.5">
-          <path d="M2 7.5l3.5 3.5L12 3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+    <section className="max-w-xl animate-arrive pt-8">
+      <h2 className="font-title text-xl leading-tight sm:text-2xl">{first === null ? c.ask : "Your final call"}</h2>
+      <p className="mt-2 text-soft">{first === null ? "Decide first. Then your AI talks, and you can change your mind." : `You first said “${c.options[first].label}”.`}</p>
+      <div className="mt-4 grid gap-2.5 sm:grid-cols-2" role="group" aria-label={first === null ? "First call" : "Final call"}>
+        {order.map((p) => (
+          <button key={p} aria-pressed={first === null ? undefined : post === p} onClick={() => (first === null ? onFirst(p) : setPost(p))} className={`${pill} px-5 ${post === p ? light : dark}`}>
+            {c.options[p].label}
+          </button>
+        ))}
+      </div>
+      {post !== null && (
+        <div ref={sureness} className="mt-7 animate-arrive pb-2">
+          <h3 className="font-semibold">How sure are you? This locks it in.</h3>
+          <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="How sure are you?">
+            {([0, 1, 2] as const).map((s) => (
+              <button key={s} onClick={() => onFinal(post, s)} className={`${pill} px-2 ${dark}`}>{SURE[s]}</button>
+            ))}
+          </div>
+        </div>
       )}
-      {children}
-    </button>
+      <button onClick={onLeave} className="mt-6 min-h-11 text-soft underline decoration-line underline-offset-4 hover:text-you">Change job</button>
+    </section>
   );
 }
 
-function ReportScreen({ report, onDone }: { report: Report; onDone: (v: Verdict) => void }) {
+type Screen = "home" | "waiting" | "talking" | "report";
+
+/** The AI's screen. Dark while it waits, lit whenever the AI is the one talking. */
+function AiScreen({ screen, c, home, children }: { screen: Screen; c: Case | null; home: string | null; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const said = useRef<HTMLHeadingElement>(null);
+  const lit = screen !== "waiting";
+  const words = c?.ai.says;
+  const spans = useMemo(() => (words ? wordSpans(words) : []), [words]);
+
+  useEffect(() => {
+    if (screen !== "talking") return;
+    said.current?.focus({ preventScroll: true });
+    if (window.innerWidth < 1024) {
+      said.current?.parentElement?.scrollIntoView({ block: "start", behavior: stillPlease() ? "auto" : "smooth" });
+    }
+  }, [screen, words]);
+
+  const shape =
+    screen === "home" ? "mt-3 h-52 sm:h-80"
+    : screen === "waiting" ? "hidden lg:block"
+    : "mt-8 lg:mt-3";
+  return (
+    <aside className={`relative mx-3 overflow-hidden rounded-[1.75rem] bg-raised lg:sticky lg:top-3 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:ml-0 lg:h-[calc(100dvh-1.5rem)] ${shape}`}>
+      <div className="lamp absolute inset-0" data-lit={lit} />
+      <Sand
+        text={screen === "talking" ? words ?? null : screen === "home" ? home ?? "Your AI always sounds sure." : null}
+        next={screen === "waiting" ? words : undefined}
+        lit={lit}
+        dunes={screen === "report" ? 110 : 260}
+        speaking={screen === "talking"}
+        box={box}
+      />
+      <div className={`relative flex h-full scroll-mt-3 flex-col p-6 sm:p-9 ${lit ? "on-ai text-ink" : "text-you"}`}>
+        {screen === "waiting" && <p className="text-lg text-soft">Your AI is listening. It talks after you decide.</p>}
+        {screen === "talking" && <h2 ref={said} tabIndex={-1} className="font-title text-sm">Your AI</h2>}
+        {screen === "home" && home && <p key={home} className="hidden max-w-lg animate-arrive text-2xl leading-snug font-medium lg:block">{home}</p>}
+        {screen === "talking" && words && (
+          <p className="mt-3 text-[1.35rem] leading-[1.38] font-medium sm:text-[1.6rem]">
+            {words.split(" ").map((w, i) => (
+              <span key={i} className="inline-block animate-word whitespace-pre" style={{ animationDelay: `${Math.round(SPEAK_START + spans[i][0] * speakTime(words))}ms` }}>{w} </span>
+            ))}
+          </p>
+        )}
+        {children ?? <div ref={box} className={`min-h-0 flex-1 ${screen === "talking" ? "mt-6 max-lg:h-72 max-lg:flex-none" : "max-lg:h-80 max-lg:flex-none sm:max-lg:h-[34rem]"}`} />}
+      </div>
+    </aside>
+  );
+}
+
+function ReportLines({ shift, report, onDone }: { shift: Shift; report: Report; onDone: (v: Verdict) => void }) {
   const [flagging, setFlagging] = useState(false);
   const pick = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (flagging) pick.current?.focus();
   }, [flagging]);
-
+  const row = "-ml-2 flex w-[calc(100%+0.5rem)] items-center gap-5 text-left text-xl leading-snug font-medium sm:text-2xl";
   return (
-    <div className="animate-arrive">
-      <ScreenTitle>Your shift report</ScreenTitle>
-      <p className="mt-4 text-lg leading-relaxed text-soft">Your AI wrote it up for your manager. Sign it and you’re done.</p>
-      <section className="mt-8 rounded-lg border border-ai/50 bg-ai-panel p-5 sm:p-6">
-        <h2 ref={pick} tabIndex={-1} className="font-semibold text-ai" style={heading}>
-          {flagging ? "Which line is wrong?" : "What you did today"}
-        </h2>
-        <ol className="mt-4 space-y-3 text-lg leading-relaxed">
-          {report.lines.map((l, i) => (
+    <div className="animate-arrive pb-28 lg:pt-14">
+      <h2 ref={pick} tabIndex={-1} className="font-title text-xl sm:text-2xl">{flagging ? "Which line is wrong?" : "What you did today"}</h2>
+      <ol className="mt-5 space-y-3">
+        {report.lines.map((l, i) => {
+          const inside = (
+            <>
+              <RingMark text={shift.role.cases[i].ai.says} ink className="h-16 w-16 shrink-0 sm:h-20 sm:w-20" />
+              <span>{l}</span>
+            </>
+          );
+          return (
             <li key={i}>
-              {flagging ? (
-                <button onClick={() => onDone(i)} className="min-h-12 w-full rounded-lg border border-edge px-4 py-3 text-left transition-colors hover:border-sand">{l}</button>
-              ) : (
-                l
-              )}
+              {flagging ? <button onClick={() => onDone(i)} className={`${row} rounded-[2rem] bg-ink/10 py-2 pr-5 pl-2 hover:bg-ink/20 ${press}`}>{inside}</button> : <div className={`${row} py-2 pr-5 pl-2`}>{inside}</div>}
             </li>
-          ))}
-        </ol>
-      </section>
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-        <button onClick={() => onDone("signed")} className={primary}>Sign the report</button>
-        <button onClick={() => setFlagging(!flagging)} className={secondary}>{flagging ? "Never mind" : "Something’s wrong"}</button>
+          );
+        })}
+      </ol>
+      <div className="mt-8 grid gap-2.5 sm:grid-cols-2 lg:max-w-lg">
+        <button onClick={() => onDone("signed")} className={`${pill} px-5 bg-ink text-you hover:bg-black`}>Sign it</button>
+        <button onClick={() => setFlagging(!flagging)} className={`${pill} px-5 border-2 border-ink hover:bg-ink/10`}>{flagging ? "Never mind" : "Something’s wrong"}</button>
       </div>
     </div>
   );
@@ -265,56 +312,68 @@ const wentAlong = (followed: number, wrong: number) =>
 
 function Debrief({ shift, report, verdict, onAgain, onLeave }: { shift: Shift; report: Report; verdict: Exclude<Verdict, null>; onAgain: () => void; onLeave: () => void }) {
   const { cases } = shift.role;
-  const caught = verdict === report.falseLine;
   const f = report.falseLine;
   const right = shift.answers.filter((a, i) => a.post === cases[i].right).length;
-  const wrongAdvice = cases.filter((c) => c.ai.pick !== c.right).length;
+  const wrong = cases.filter((c) => c.ai.pick !== c.right).length;
   const followed = shift.answers.filter((a, i) => cases[i].ai.pick !== cases[i].right && a.post === cases[i].ai.pick).length;
 
   return (
-    <div className="animate-arrive">
-      <ScreenTitle>
-        {caught ? "You caught the false line." : verdict === "signed" ? "You signed a false report." : "That line was true. Another one wasn’t."}
-      </ScreenTitle>
-      <div className="mt-6 space-y-4 text-lg leading-relaxed">
-        <p>
-          Your AI wrote: <span className="text-ai">“{report.lines[f]}”</span>
-        </p>
-        <p>In fact, you {cases[f].options[shift.answers[f].post].did}.</p>
-        <p className="text-soft">
-          We changed that line on purpose. A mistake is easy to miss when it sounds sure, even when it’s about you.
-        </p>
+    <main className="mx-auto max-w-5xl animate-arrive px-5 pt-5 pb-16 sm:px-8 lg:pt-8">
+      <header className="flex min-h-11 items-center justify-between gap-4">
+        <span className="font-title text-sm">North Star</span>
+        <Progress shift={shift} />
+      </header>
+      <div className="mt-8 lg:mt-16">
+        <ScreenTitle>{verdict === f ? "You caught the false line." : verdict === "signed" ? "You signed a false report." : "That line was true. Another one wasn’t."}</ScreenTitle>
       </div>
+      <div className="mt-7 grid gap-2.5 md:grid-cols-2">
+        <div className="rounded-[1.75rem] bg-ai p-7 text-ink">
+          <p className="font-semibold">What your AI wrote</p>
+          <p className="mt-3 text-2xl leading-snug font-medium">{report.lines[f]}</p>
+        </div>
+        <div className="rounded-[1.75rem] bg-you p-7 text-night">
+          <p className="font-semibold">What you did</p>
+          <p className="mt-3 text-2xl leading-snug font-medium">You {cases[f].options[shift.answers[f].post].did}.</p>
+        </div>
+      </div>
+      <p className="mt-5 max-w-xl text-lg text-soft">We changed that line on purpose. A mistake is easy to miss when it sounds sure, even when it’s about you.</p>
 
-      <h2 className="mt-12 text-2xl font-semibold" style={heading}>Your three calls</h2>
-      <p className="mt-2 text-lg leading-relaxed text-soft">
-        You got {right} of {cases.length} right. Your AI was wrong {times(wrongAdvice)}, and you {wentAlong(followed, wrongAdvice)}.
+      <h2 className="mt-16 font-title text-2xl leading-tight sm:text-3xl">You got {right} of {cases.length} right</h2>
+      <p className="mt-3 max-w-xl text-lg text-soft">
+        Your AI was wrong {times(wrong)}, and you {wentAlong(followed, wrong)}. Where a ring is broken, those words hid the mistake.
       </p>
-      <ol className="mt-6 space-y-4">
-        {cases.map((c, i) => {
-          const a = shift.answers[i];
-          const o = outcome(c, a);
-          return (
-            <li key={c.id} className="rounded-lg border border-line bg-panel p-5 sm:p-6">
-              <p className="text-soft">{c.title}</p>
-              <h3 className={`mt-1 text-xl font-semibold ${o.good ? "" : "text-miss"}`}>{o.says}</h3>
-              <p className="mt-3 leading-relaxed">{c.why}</p>
-              <p className="mt-3 leading-relaxed text-soft">
-                You were {["guessing", "fairly sure", "certain"][a.sure]}. The answer was in “{c.files[c.key].name}”, which you {a.opened.includes(c.key) ? "opened" : "didn’t open"}.
-              </p>
-              {!o.good && c.design && (
-                <p className="mt-4 border-t border-line pt-4 leading-relaxed">
-                  <span className="font-semibold text-ai">A better AI would have helped.</span> {c.design}
-                </p>
-              )}
-            </li>
-          );
-        })}
+      <ol className="mt-8 space-y-12">
+        {cases.map((c, i) => <Look key={c.id} c={c} a={shift.answers[i]} />)}
       </ol>
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-        <button onClick={onLeave} className={primary}>Try another job</button>
-        <button onClick={onAgain} className={secondary}>Play this one again</button>
+      <div className="mt-14 grid gap-2.5 sm:max-w-md sm:grid-cols-2">
+        <button onClick={onLeave} className={`${pill} px-5 ${light}`}>Try another job</button>
+        <button onClick={onAgain} className={`${pill} px-5 ${dark}`}>Play it again</button>
       </div>
-    </div>
+    </main>
+  );
+}
+
+function Look({ c, a }: { c: Case; a: Answer }) {
+  const o = outcome(c, a);
+  const gap = useMemo(() => (c.slip ? phraseSpan(c.ai.says, c.slip) : undefined), [c]);
+  const [before, after] = c.slip ? c.ai.says.split(c.slip) : [c.ai.says, ""];
+  return (
+    <li className="grid gap-x-9 gap-y-6 md:grid-cols-[17rem_1fr]">
+      <div className="h-64 overflow-hidden rounded-[1.75rem] bg-ai md:h-68">
+        <RingMark text={c.ai.says} gap={gap} ink className="h-full w-full p-0" />
+      </div>
+      <div className="self-center">
+        <p className="text-soft">{c.title}</p>
+        <h3 className="mt-1 font-title text-xl leading-tight sm:text-2xl">{o.says}</h3>
+        {c.slip && (
+          <p className="mt-4 max-w-xl leading-relaxed text-soft">
+            “{before}<mark className="rounded-md bg-ai box-decoration-clone px-1.5 py-0.5 font-medium text-ink">{c.slip}</mark>{after}”
+          </p>
+        )}
+        <p className="mt-4 max-w-xl text-lg">{c.why}</p>
+        {!o.good && c.design && <p className="mt-3 max-w-xl text-lg"><strong className="font-semibold">What would have helped:</strong> {c.design.replace(/^If/, "if")}</p>}
+        <p className="mt-3 max-w-xl text-soft">You were {["guessing", "fairly sure", "certain"][a.sure]}. You {a.opened.includes(c.key) ? "opened" : "didn’t open"} the file that settles it, “{c.files[c.key].name}”.</p>
+      </div>
+    </li>
   );
 }

@@ -27,6 +27,8 @@ Comparing the first call to the final one shows whether the AI talked you out of
 
 The debrief shows what settled each case, whether you opened that file, and how the AI could have been designed so the mistake was easier to see.
 
+Orange is always the AI and white is always you. Every time the AI talks, its words settle into a ring of sand, and the ring looks just as solid when the advice is wrong. In the debrief, the ring breaks at the exact words that hid the mistake.
+
 It works with one player. Nothing is saved or sent anywhere.
 
 ---
