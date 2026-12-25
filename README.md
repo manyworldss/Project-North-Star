@@ -47,7 +47,7 @@ This is the decision people ask about most, so it is worth explaining clearly.
 
 To measure automation bias, the AI has to be right or wrong in a specific, controlled way. If the platform called a live model, that model might give the correct answer, a hedged answer, or a different wrong answer on every run. Any of those outcomes breaks the experiment because you can no longer attribute the participant's behavioral change to a known stimulus.
 
-Static injection means every player sees the exact same confident recommendation for a given case, right or wrong. That consistency is what makes the measurement valid and repeatable across sessions. It is the same reason aviation and medical simulation studies use scripted system failures rather than hoping something goes wrong naturally.
+Static injection means every player sees the exact same confident recommendation for a given case, right or wrong. That consistency is what makes the measurement valid and repeatable across sessions. A [2023 study of radiologists](https://pubmed.ncbi.nlm.nih.gov/37129490/) worked the same way, with a supposed AI that gave planned wrong answers on 12 of 40 scans. Even the very experienced radiologists got 82% right when it was right, and 46% when it was wrong.
 
 ---
 
