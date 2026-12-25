@@ -6,11 +6,11 @@
 
 AI is an incredible tool when it augments human thinking. The problem is when it replaces it.
 
-I built North Star out of a growing concern I couldn't shake: AI can be confidently, seriously wrong, and most people don't push back. Not because they're careless, but because the confidence of the response short-circuits the instinct to question it. That is Automation Bias, and it is happening across every industry right now with very little being done to measure it.
+I built North Star out of a growing concern I couldn't shake: AI can be confidently, seriously wrong, and most people don't push back. Not because they're careless, but because the confidence of the response short-circuits the instinct to question it. That is Automation Bias.
 
-What frustrated me most was that existing AI evaluation is almost entirely model-centric. Benchmarks measure what the model gets right. Nobody is measuring what happens to the human on the other side. Users are not being included in that research process at all, and the long-term cognitive effects of AI over-reliance are something we simply don't have enough data on yet.
+What frustrated me most was that AI benchmarks measure what the model gets right. They don't show what happens to the human on the other side. Researchers have studied that for decades, long before chatbots. I wanted people to feel it for themselves.
 
-North Star is my attempt to start filling that gap.
+North Star is my attempt at that.
 
 ---
 
