@@ -52,7 +52,7 @@ export const speakTime = (text: string) => text.split(" ").length * 52;
 type Props = {
   /** the sentence to draw, or null to let the sand rest */
   text: string | null;
-  /** a sentence that is coming next, drawn ahead of time so it starts without a hitch */
+  /** sentences that may come next, one per line, worked out ahead of time so they start without a hitch */
   next?: string;
   lit: boolean;
   /** the box the ring sits in */
@@ -155,10 +155,12 @@ export default function Sand({ text, next, lit, box, dunes, bed = 0, speaking }:
     });
     watch.observe(el);
     if (box.current) watch.observe(box.current);
-    const ahead = next ? window.setTimeout(() => ringFor(next, grainCount()), 600) : 0;
+    // One at a time, once the opening movement is over.
+    const lines = next?.split("\n") ?? [];
+    const ahead = lines.map((line, i) => window.setTimeout(() => ringFor(line, grainCount()), (lines.length > 1 ? 1300 : 600) + i * 160));
     return () => {
       cancelAnimationFrame(frame);
-      clearTimeout(ahead);
+      ahead.forEach(clearTimeout);
       watch.disconnect();
     };
   }, [text, next, lit, speaking, dunes, bed, box]);

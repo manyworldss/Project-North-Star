@@ -19,6 +19,8 @@ const SURE = [
 const LIGHTS_OUT = 520, LOCK_IN = 1150;
 /** How high the sand stands around the name. */
 const NAME_DUNES = 170;
+/** The sentence each job draws on the opening screen. */
+const JOB_LINES = ROLES.map((r) => r.uses).join("\n");
 
 const press = "transition-[background-color,color,transform,opacity] duration-200 active:scale-[0.98]";
 const dark = "bg-raised text-you hover:bg-lift";
@@ -353,7 +355,7 @@ function AiScreen({ screen, c, home, children }: { screen: Screen; c: Case | nul
       <div className="lamp absolute inset-0" data-lit={lit} />
       <Sand
         text={screen === "talking" ? words ?? null : screen === "home" ? home : null}
-        next={screen === "waiting" ? words : undefined}
+        next={screen === "waiting" ? words : front ? JOB_LINES : undefined}
         lit={lit}
         dunes={dunes}
         bed={front ? 0.42 : 0}
