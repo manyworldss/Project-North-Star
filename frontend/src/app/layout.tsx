@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Special_Gothic, Special_Gothic_Expanded_One } from "next/font/google";
+import { Anybody, Special_Gothic } from "next/font/google";
 import "./globals.css";
 
 const body = Special_Gothic({ variable: "--font-gothic", subsets: ["latin"] });
-const title = Special_Gothic_Expanded_One({ variable: "--font-gothic-wide", subsets: ["latin"], weight: "400" });
+const title = Anybody({ variable: "--font-anybody", subsets: ["latin"], axes: ["wdth"] });
 
 export const metadata: Metadata = {
   title: "North Star",

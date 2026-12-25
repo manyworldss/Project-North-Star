@@ -29,6 +29,8 @@ The debrief shows what settled each case, whether you opened that file, and how 
 
 Orange is always the AI and white is always you. Every time the AI talks, its words settle into a ring of sand, and the ring looks just as solid when the advice is wrong. In the debrief, the ring breaks at the exact words that hid the mistake.
 
+The width of the letters shows how sure a voice is. The AI always talks at full width. Your own answer stretches to match how sure you say you are, from a thin "Guessing" to a wide "Certain".
+
 It works with one player. Nothing is saved or sent anywhere.
 
 ---

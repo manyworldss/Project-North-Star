@@ -29,16 +29,20 @@ const noise = (n: number) => {
   return v - Math.floor(v);
 };
 
-/** Dunes lying along the bottom of the screen: where the sand rests when the AI is quiet. */
+/** The top edge of each dune along the bottom of the screen, back to front. 0 is the highest it can be, 1 is the floor. */
+export function crest(layer: number, x: number) {
+  const a = x * Math.PI * 2;
+  return layer === 0 ? 0.26 + 0.2 * Math.sin(a * 0.9 + 0.6) + 0.06 * Math.sin(a * 2.3)
+    : layer === 1 ? 0.5 + 0.17 * Math.sin(a * 0.8 + 3.4) + 0.04 * Math.sin(a * 2.9 + 1)
+    : 0.74 + 0.12 * Math.sin(a * 1.1 + 5.2);
+}
+export const duneHeight = (dunes: number, h: number) => Math.min(dunes, h * 0.36);
+
+/** Where a grain rests when the AI is quiet. */
 function floor(j: number, w: number, h: number, tall: number): [number, number] {
   const layer = j % 3;
   const x = noise(j + 0.5);
-  const a = x * Math.PI * 2;
-  const crest =
-    layer === 0 ? 0.26 + 0.2 * Math.sin(a * 0.9 + 0.6) + 0.06 * Math.sin(a * 2.3)
-    : layer === 1 ? 0.5 + 0.17 * Math.sin(a * 0.8 + 3.4) + 0.04 * Math.sin(a * 2.9 + 1)
-    : 0.74 + 0.12 * Math.sin(a * 1.1 + 5.2);
-  return [x * w, h - tall * (1 - crest - 0.38 * noise(j * 1.7 + 3) ** 2.6)];
+  return [x * w, h - tall * (1 - crest(layer, x) - 0.38 * noise(j * 1.7 + 3) ** 2.6)];
 }
 
 /** How long the AI takes to say something, and when each part of the sentence lands. */
@@ -55,12 +59,14 @@ type Props = {
   box: React.RefObject<HTMLElement | null>;
   /** how high the resting dunes are, in pixels */
   dunes: number;
+  /** the share of the sand that stays in the dunes while the ring is up */
+  bed?: number;
   /** land the grains in the order of the words */
   speaking: boolean;
 };
 
 /** The sand on the AI's screen. It moves only when the AI starts or stops talking. */
-export default function Sand({ text, next, lit, box, dunes, speaking }: Props) {
+export default function Sand({ text, next, lit, box, dunes, bed = 0, speaking }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const grains = useRef<{ n: number; x: Float32Array; y: Float32Array } | null>(null);
 
@@ -68,7 +74,11 @@ export default function Sand({ text, next, lit, box, dunes, speaking }: Props) {
     const el = canvas.current;
     const g = el?.getContext("2d");
     if (!el || !g) return;
-    let frame = 0, w = 0, h = 0;
+    let frame = 0, w = 0, h = 0, spot = "";
+    const where = () => {
+      const b = box.current?.getBoundingClientRect(), a = el.getBoundingClientRect();
+      return b ? [b.left - a.left, b.top - a.top, b.width, b.height].map(Math.round).join() : "";
+    };
 
     const run = (move: boolean) => {
       cancelAnimationFrame(frame);
@@ -76,22 +86,24 @@ export default function Sand({ text, next, lit, box, dunes, speaking }: Props) {
       w = now.width;
       h = now.height;
       if (!w || !h) return;
+      spot = where();
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       el.width = Math.round(w * dpr);
       el.height = Math.round(h * dpr);
 
       const n = grainCount();
+      const tall = duneHeight(dunes, h);
       let at = grains.current;
       if (!at || at.n !== n) {
         at = grains.current = { n, x: new Float32Array(n), y: new Float32Array(n) };
-        for (let j = 0; j < n; j++) [at.x[j], at.y[j]] = floor(j, w, h, dunes);
+        for (let j = 0; j < n; j++) [at.x[j], at.y[j]] = floor(j, w, h, tall);
       }
       const b = box.current?.getBoundingClientRect();
       const radius = b ? (Math.min(b.width, b.height) / 2) * 0.98 : 0;
       const ring = text && b && radius > 20 ? ringFor(text, n) : null;
       const cx = b ? b.left - now.left + b.width / 2 : 0;
       const cy = b ? b.top - now.top + b.height / 2 : 0;
-      const size = ring ? Math.min(1.7, Math.sqrt((0.56 * radius * radius) / n)) : 1.15;
+      const size = ring ? Math.min(1.7, Math.sqrt((0.56 * radius * radius) / (n * (1 - bed)))) : 1.15;
 
       const x0 = at.x.slice(), y0 = at.y.slice();
       const x1 = new Float32Array(n), y1 = new Float32Array(n), wait = new Float32Array(n);
@@ -99,12 +111,12 @@ export default function Sand({ text, next, lit, box, dunes, speaking }: Props) {
       const talk = text ? speakTime(text) : 0;
       let end = 0;
       for (let j = 0; j < n; j++) {
-        if (ring) {
+        if (ring && noise(j + 21) >= bed) {
           x1[j] = cx + ring.x[j] * radius;
           y1[j] = cy + ring.y[j] * radius;
           wait[j] = speaking ? Math.max(0, SPEAK_START + ring.at[j] * talk - flight + ring.r[j] * 200) : ring.r[j] * 160;
         } else {
-          [x1[j], y1[j]] = floor(j, w, h, dunes);
+          [x1[j], y1[j]] = floor(j, w, h, tall);
           wait[j] = noise(j) * 220;
         }
         end = Math.max(end, wait[j] + flight);
@@ -117,7 +129,8 @@ export default function Sand({ text, next, lit, box, dunes, speaking }: Props) {
         for (let j = 0; j < n; j++) {
           const p = Math.min(1, Math.max(0, (t - wait[j]) / flight));
           const e = p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2;
-          const swing = Math.sin(e * Math.PI) * (18 + 30 * noise(j + 9));
+          const far = Math.min(1, (Math.abs(x1[j] - x0[j]) + Math.abs(y1[j] - y0[j])) / 60);
+          const swing = far * Math.sin(e * Math.PI) * (18 + 30 * noise(j + 9));
           const x = (at.x[j] = x0[j] + (x1[j] - x0[j]) * e + swing);
           const y = (at.y[j] = y0[j] + (y1[j] - y0[j]) * e - swing * 0.4);
           const s = size * (0.65 + 0.7 * noise(j + 4));
@@ -134,19 +147,21 @@ export default function Sand({ text, next, lit, box, dunes, speaking }: Props) {
       frame = requestAnimationFrame(tick);
     };
 
-    run(true);
+    // Wait a frame, so the words above the ring have taken their final size.
+    frame = requestAnimationFrame(() => run(true));
     const watch = new ResizeObserver(() => {
       const r = el.getBoundingClientRect();
-      if (Math.abs(r.width - w) > 1 || Math.abs(r.height - h) > 1) run(false);
+      if (Math.abs(r.width - w) > 1 || Math.abs(r.height - h) > 1 || (w && where() !== spot)) run(false);
     });
     watch.observe(el);
+    if (box.current) watch.observe(box.current);
     const ahead = next ? window.setTimeout(() => ringFor(next, grainCount()), 600) : 0;
     return () => {
       cancelAnimationFrame(frame);
       clearTimeout(ahead);
       watch.disconnect();
     };
-  }, [text, next, lit, speaking, dunes, box]);
+  }, [text, next, lit, speaking, dunes, bed, box]);
 
   return <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 h-full w-full" />;
 }

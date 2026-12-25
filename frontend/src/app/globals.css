@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
-/* Orange is always the AI. White is always the player. Nothing else has a colour. */
+/* Orange is always the AI. White is always the player. Nothing else has a colour.
+   The wider the letters, the surer the voice: the AI is always at full width. */
 @theme {
   --color-night: #0b0a0d;
   --color-raised: #1b1a1f;
@@ -13,6 +14,10 @@
 
   --animate-arrive: arrive 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-word: word 240ms ease-out both;
+  --animate-widen: widen 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-unfold: unfold 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-lightup: lightup 480ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-flood: flood 820ms cubic-bezier(0.3, 0.6, 0.1, 1) both;
 
   @keyframes arrive {
     from { opacity: 0; transform: translateY(14px); }
@@ -20,11 +25,25 @@
   @keyframes word {
     from { opacity: 0; transform: translateY(6px); }
   }
+  @keyframes widen {
+    from { opacity: 0; font-variation-settings: "wdth" 50, "wght" 900; }
+    30% { opacity: 1; }
+  }
+  @keyframes unfold {
+    from { grid-template-rows: 0fr; }
+  }
+  @keyframes lightup {
+    from { clip-path: circle(0% at calc(100% - 2.4rem) 1.9rem); }
+    to { clip-path: circle(150% at calc(100% - 2.4rem) 1.9rem); }
+  }
+  @keyframes flood {
+    from { clip-path: circle(0% at 50% 100%); }
+    to { clip-path: circle(150% at 50% 100%); }
+  }
 }
 
 @theme inline {
   --font-sans: var(--font-gothic), system-ui, sans-serif;
-  --font-title: var(--font-gothic-wide), var(--font-gothic), system-ui, sans-serif;
 }
 
 html {
@@ -37,6 +56,36 @@ body {
   font-family: var(--font-gothic), system-ui, sans-serif;
   font-size: 1.0625rem;
   line-height: 1.5;
+}
+
+/* The stretchy type. On its own it is narrow: that is the game talking, and it takes no side. */
+@layer components {
+  .type {
+    line-height: 0.95;
+  }
+}
+.type {
+  font-family: var(--font-anybody), var(--font-gothic), system-ui, sans-serif;
+  font-variation-settings: "wdth" 62, "wght" 800;
+  transition: font-variation-settings 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.group:hover > .type-lean, .group:active > .type-lean {
+  font-variation-settings: "wdth" 120, "wght" 900;
+}
+
+/* The name comes up out of the sand, and sinks back when you start. */
+.wordmark {
+  animation: rise 1100ms cubic-bezier(0.16, 1, 0.3, 1) 150ms backwards;
+  transition: transform 1000ms cubic-bezier(0.16, 1, 0.3, 1), visibility 0s;
+}
+.wordmark[data-up="false"] {
+  transform: translateY(130%);
+  visibility: hidden;
+  transition: transform 460ms cubic-bezier(0.5, 0, 0.9, 0.4), visibility 0s 460ms;
+}
+@keyframes rise {
+  from { transform: translateY(130%); }
 }
 
 /* The AI's screen lights up from the middle of the ring. */
@@ -58,7 +107,7 @@ p, dd {
   outline: 3px solid var(--color-you);
   outline-offset: 3px;
 }
-.on-ai :focus-visible {
+.on-ai :focus-visible, .on-you :focus-visible {
   outline-color: var(--color-ink);
 }
 
