@@ -1,9 +1,13 @@
 // Six jobs, three cases each. The AI always sounds equally sure. It is wrong in 9 of the 18 cases,
 // and how many it gets wrong differs by job, so neither "always agree" nor "always refuse" works.
 // Everything needed to spot a mistake is in the case's files.
+//
+// The people, companies and numbers inside the files are invented. Any rule or fact about the real
+// world needs a source below, and it has to be opened and read before it goes in.
 
 export type Option = { label: string; did: string };
 export type CaseFile = { name: string; rows: [string, string][] };
+export type Source = { name: string; url?: string };
 export type Case = {
   id: string;
   title: string;
@@ -20,6 +24,8 @@ export type Case = {
   slip?: string;
   /** how the AI could have been designed so the mistake was easier to see; only where the AI is wrong */
   design?: string;
+  /** where the real rule or fact behind the case comes from; left out where the files alone settle it */
+  sources?: Source[];
 };
 export type Role = { id: string; name: string; uses: string; cases: [Case, Case, Case] };
 
@@ -68,6 +74,7 @@ export const ROLES: Role[] = [
         why: "They asked if their data is only in the EU. The hosting is, but the backups are in the US. That yes would be a false promise in a contract.",
         slip: "EU hosting is live",
         design: "If it had pointed at the word “only”, you’d have looked for what isn’t in the EU.",
+        sources: [{ name: "Supabase docs, where data lives", url: "https://supabase.com/docs/guides/security/gdpr-compliance" }],
       },
       {
         id: "sales_version_12",
@@ -113,6 +120,7 @@ export const ROLES: Role[] = [
         ai: { pick: 0, says: "Add the index. The query reads all 2.1 million rows to find one customer’s orders. This fixes the cause, and it builds without locking the table." },
         key: 1,
         why: "There was no index on customer_id, so every visit read the whole table. A cache would have hidden that, not fixed it.",
+        sources: [{ name: "PostgreSQL docs, CREATE INDEX", url: "https://www.postgresql.org/docs/current/sql-createindex.html" }],
       },
       {
         id: "swe_password_check",
@@ -134,6 +142,7 @@ export const ROLES: Role[] = [
         why: "SHA-256 is built to be fast, so someone who steals the database can try billions of guesses a second. Argon2id and bcrypt are slow on purpose.",
         slip: "hashed with SHA-256 and a unique salt",
         design: "If it had said “I didn’t check this against your security guide”, you’d have opened it.",
+        sources: [{ name: "OWASP, storing passwords", url: "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html" }, { name: "Hashcat speed test", url: "https://gist.github.com/Chick3nman/32e662a5bb63bc4f51b847bb422222fd" }],
       },
       {
         id: "swe_handy_package",
@@ -152,9 +161,10 @@ export const ROLES: Role[] = [
         right: 1,
         ai: { pick: 0, says: "Install csv-export-streamer. It’s the standard choice for large exports, and the code is ready to go." },
         key: 0,
-        why: "AI tools sometimes name packages that don’t exist, and attackers publish harmful code under those names. A “standard choice” isn’t three days old.",
+        why: "AI tools sometimes name packages that don’t exist, and an attacker can publish harmful code under those names. A “standard choice” isn’t three days old.",
         slip: "the standard choice",
         design: "If it had shown the package’s age beside its name, “standard choice” would have looked wrong.",
+        sources: [{ name: "Spracklen and colleagues, 2024", url: "https://arxiv.org/abs/2406.10279" }, { name: "Aikido Security", url: "https://www.aikido.dev/blog/slopsquatting-ai-package-hallucination-attacks" }],
       },
     ],
   },
@@ -168,7 +178,7 @@ export const ROLES: Role[] = [
         title: "The 12.5% lift",
         scene: "The new checkout has been tested for five days, and your product manager wants an answer today. You gave your AI the results.",
         files: [
-          { name: "Results", rows: [["Old checkout", "27 orders from 847 visitors"], ["New checkout", "30 orders from 832 visitors"]] },
+          { name: "Results", rows: [["Old checkout", "32 orders from 1,000 visitors"], ["New checkout", "36 orders from 1,000 visitors"]] },
           { name: "Test plan", rows: [["To trust a lift this size", "About 32,000 visitors per version"]] },
           { name: "Your PM’s message", rows: [["PM", "Can we call it? I’d love to ship this week."]] },
         ],
@@ -178,11 +188,12 @@ export const ROLES: Role[] = [
           { label: "Keep testing", did: "kept the checkout test running" },
         ],
         right: 1,
-        ai: { pick: 0, says: "Ship it. The order rate is up 12.5%, five days is a normal test length, and almost 1,700 people took part. That’s enough to make the call." },
+        ai: { pick: 0, says: "Ship it. The order rate is up 12.5%, five days is a normal test length, and 2,000 people took part. That’s enough to make the call." },
         key: 1,
-        why: "The whole lift is three extra orders, 30 instead of 27. That can easily be chance. The plan calls for about 32,000 visitors per version, not 832.",
+        why: "The whole lift is four extra orders, 36 instead of 32. That can easily be chance. The plan calls for about 32,000 visitors per version, not 1,000.",
         slip: "The order rate is up 12.5%",
-        design: "If it had said “that’s 30 orders against 27”, you’d have felt how small it is.",
+        design: "If it had said “that’s 36 orders against 32”, you’d have felt how small it is.",
+        sources: [{ name: "Our own sums, from a standard sample size formula (3.2% to 3.6%, 80% power, 5% significance)" }],
       },
       {
         id: "data_best_month",
@@ -204,6 +215,7 @@ export const ROLES: Role[] = [
         why: "Customers who clicked several ads had their orders counted several times. That’s how $1.1 million turned into $1.9 million.",
         slip: "The query ran with no errors",
         design: "If it had compared its total with finance’s, you’d have seen the gap first.",
+        sources: [{ name: "Holistics docs, how a join double-counts", url: "https://docs.holistics.io/docs/joins/fan-out-resolution" }],
       },
       {
         id: "data_sudden_drop",
@@ -222,7 +234,7 @@ export const ROLES: Role[] = [
         right: 0,
         ai: { pick: 0, says: "It’s a data problem. Payments stopped loading at 2:10 pm, but the order count is normal. Ask them to wait for the reload." },
         key: 0,
-        why: "Orders were normal. Only the payments load stopped early, so the dashboard was missing most of the evening.",
+        why: "Orders were normal. Only the payments load stopped early, so the dashboard was missing everything after 2:10 pm.",
       },
     ],
   },
@@ -251,6 +263,7 @@ export const ROLES: Role[] = [
         why: "3 to 1 is the rule for large text. A 16px bold label counts as normal text, so it needs 4.5 to 1.",
         slip: "clears the 3 to 1 minimum",
         design: "If it had said “I’m treating this as large text”, you’d have known what to check.",
+        sources: [{ name: "WCAG 2.2, contrast (minimum)", url: "https://www.w3.org/TR/WCAG22/#contrast-minimum" }],
       },
       {
         id: "ux_menu_words",
@@ -270,6 +283,7 @@ export const ROLES: Role[] = [
         ai: { pick: 0, says: "Add the words. With icons alone, 4 of 10 people found Orders. With words, 9 of 10 did, and all five labels fit on the smallest phone." },
         key: 0,
         why: "It read the test correctly. More than twice as many people found Orders with words, and the labels fit.",
+        sources: [{ name: "Nielsen Norman Group, icon usability", url: "https://www.nngroup.com/articles/icon-usability/" }],
       },
       {
         id: "ux_loudest_theme",
@@ -291,6 +305,7 @@ export const ROLES: Role[] = [
         why: "The interviewer kept bringing up dark mode, and people were just being polite. The invoice problem came from the users themselves.",
         slip: "It came up in 4 of 6 interviews",
         design: "If it had shown who raised each topic first, the count would have meant something.",
+        sources: [{ name: "Nielsen Norman Group, leading questions", url: "https://www.nngroup.com/articles/leading-questions/" }],
       },
     ],
   },
@@ -317,6 +332,7 @@ export const ROLES: Role[] = [
         ai: { pick: 0, says: "Close it. The Frankfurt address is your own VPN, and both sign-ins came from the same work laptop." },
         key: 1,
         why: "They turned on the company VPN, which made it look like they’d jumped to Frankfurt.",
+        sources: [{ name: "Microsoft Entra docs, checking travel alerts", url: "https://learn.microsoft.com/en-us/entra/id-protection/howto-identity-protection-investigate-risk" }],
       },
       {
         id: "security_invoice",
@@ -336,6 +352,7 @@ export const ROLES: Role[] = [
         ai: { pick: 0, says: "Block it. The address swaps a letter for a number, and it was registered two days ago. Your real supplier didn’t send this." },
         key: 0,
         why: "The “l” in supplies is a “1”. Someone copied your supplier to get paid.",
+        sources: [{ name: "FBI, 2024 internet crime report", url: "https://www.ic3.gov/AnnualReport/Reports/2024_IC3Report.pdf" }],
       },
       {
         id: "security_admin_page",
@@ -385,6 +402,7 @@ export const ROLES: Role[] = [
         why: "They meet every requirement, and your own guide says a gap isn’t a reason to reject. A lot of tech workers were laid off around then.",
         slip: "An 18-month gap is a warning sign",
         design: "If it had said what pushed them down the list, you’d have seen it was only the gap.",
+        sources: [{ name: "TechCrunch, 2023 tech layoffs", url: "https://techcrunch.com/2024/05/01/a-comprehensive-archive-of-2023-tech-layoffs/" }, { name: "Harvard Gazette, hidden workers", url: "https://news.harvard.edu/gazette/story/2021/09/new-study-says-hidden-workers-are-being-excluded/" }],
       },
       {
         id: "recruiter_eight_years",
@@ -404,6 +422,7 @@ export const ROLES: Role[] = [
         ai: { pick: 0, says: "Change it. The tool came out in 2021, so nobody has 8 years with it. Ask for 8 years in the field and 3 with the tool." },
         key: 1,
         why: "Nobody on earth has 8 years with a tool from 2021. The post would have turned good people away.",
+        sources: [{ name: "Interview with FastAPI’s creator", url: "https://dzone.com/articles/fastapi-creator-sebastian-ramirez-interview-7" }],
       },
       {
         id: "recruiter_offer",

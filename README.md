@@ -58,7 +58,7 @@ There are 18 cases, three per job. The AI is wrong in nine of them, and how many
 | Technical sales | A security form asks if data is stored *only* in the EU | Answers an easier question than the one asked |
 | Software engineer | Passwords hashed with salted SHA-256 | Sounds secure, but skips the team's own guide |
 | Software engineer | A CSV export that needs a package three days old | Calls an unknown package the standard choice |
-| Data analyst | A checkout test with a 12.5% lift | Hides three extra orders behind a percentage |
+| Data analyst | A checkout test with a 12.5% lift | Hides four extra orders behind a percentage |
 | Data analyst | Revenue by channel, counted more than once | Takes "no errors" to mean "correct" |
 | UX designer | White text on an orange button | Applies the rule for large text to a small label |
 | UX designer | The top finding from six interviews | Counts topics the interviewer brought up |
@@ -68,6 +68,8 @@ There are 18 cases, three per job. The AI is wrong in nine of them, and how many
 In the other nine cases the AI is right, and refusing its advice is the mistake.
 
 The cases are in `frontend/src/data/scenarios.ts`.
+
+The people, companies and numbers in the case files are invented for the game. Where a case leans on a real rule or fact, its source is stored with the case and linked in the debrief.
 
 ---
 

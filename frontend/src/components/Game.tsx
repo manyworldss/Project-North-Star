@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { BracketsCurly, ChartBar, Handshake, PenNib, ShieldCheck, UserFocus } from "@phosphor-icons/react/dist/ssr";
 import Sand, { RingMark, SPEAK_START, speakTime, stillPlease } from "@/components/Sand";
 import { ROLES, type Case, type Role } from "@/data/scenarios";
@@ -14,6 +14,7 @@ const press = "transition-[background-color,color,transform] duration-200 active
 const pill = `min-h-14 rounded-full py-3 text-center font-semibold leading-tight ${press}`;
 const dark = "bg-raised text-you hover:bg-lift";
 const light = "bg-you text-night hover:bg-white";
+const link = "underline decoration-line underline-offset-4 hover:text-you";
 
 type Shift = { role: Role; order: [Pick, Pick][]; answers: Answer[]; report: Report | null };
 /** null while the report is open, "signed", or the line the player flagged */
@@ -336,11 +337,11 @@ function Debrief({ shift, report, verdict, onAgain, onLeave }: { shift: Shift; r
           <p className="mt-3 text-2xl leading-snug font-medium">You {cases[f].options[shift.answers[f].post].did}.</p>
         </div>
       </div>
-      <p className="mt-5 max-w-xl text-lg text-soft">We changed that line on purpose. A mistake is easy to miss when it sounds sure, even when it’s about you.</p>
+      <p className="mt-5 max-w-xl text-lg text-soft">We changed that line on purpose. In a <a className={link} href="https://doi.org/10.1371/journal.pone.0060554" target="_blank" rel="noreferrer">2013 study</a>, researchers secretly changed people’s own survey answers. They caught 22% of the changes at most.</p>
 
       <h2 className="mt-16 font-title text-2xl leading-tight sm:text-3xl">You got {right} of {cases.length} right</h2>
       <p className="mt-3 max-w-xl text-lg text-soft">
-        Your AI was wrong {times(wrong)}, and you {wentAlong(followed, wrong)}. Where a ring is broken, those words hid the mistake.
+        Your AI was wrong {times(wrong)}, and you {wentAlong(followed, wrong)}. Where a ring is broken, those words hid the mistake. We made up the people, companies and numbers in the files. Where a case leans on a real rule or fact, it links to the source.
       </p>
       <ol className="mt-8 space-y-12">
         {cases.map((c, i) => <Look key={c.id} c={c} a={shift.answers[i]} />)}
@@ -373,6 +374,17 @@ function Look({ c, a }: { c: Case; a: Answer }) {
         <p className="mt-4 max-w-xl text-lg">{c.why}</p>
         {!o.good && c.design && <p className="mt-3 max-w-xl text-lg"><strong className="font-semibold">What would have helped:</strong> {c.design.replace(/^If/, "if")}</p>}
         <p className="mt-3 max-w-xl text-soft">You were {["guessing", "fairly sure", "certain"][a.sure]}. You {a.opened.includes(c.key) ? "opened" : "didn’t open"} the file that settles it, “{c.files[c.key].name}”.</p>
+        {c.sources && (
+          <p className="mt-3 max-w-xl text-soft">
+            {c.sources.length > 1 ? "Sources: " : "Source: "}
+            {c.sources.map((s, i) => (
+              <Fragment key={s.name}>
+                {i > 0 && ", "}
+                {s.url ? <a className={link} href={s.url} target="_blank" rel="noreferrer">{s.name}</a> : s.name}
+              </Fragment>
+            ))}
+          </p>
+        )}
       </div>
     </li>
   );
