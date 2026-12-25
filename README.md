@@ -89,4 +89,4 @@ npm run dev
 
 **Frontend:** Next.js 16, React 19, Tailwind CSS v4, TypeScript
 
-The game no longer uses the server in `backend/` (FastAPI, SQLModel) or the old results page at `/results`. Both are from the first version.
+The game no longer uses the server in `backend/` (FastAPI, SQLModel) or the old results page at `/results`. Both are from the first version. Old links to `/results` now open the game.
